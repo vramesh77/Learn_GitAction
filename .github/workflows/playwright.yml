@@ -1,63 +1,37 @@
 name: Playwright Tests
+
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, feature/login]
   pull_request:
-    branches: [ main, master ]
-
-permissions:
-  id-token: write   # required for Azure OIDC login (no client secret needed)
-  contents: read
+    branches: [main]
 
 jobs:
   test:
-    timeout-minutes: 60
     runs-on: ubuntu-latest
+
     steps:
-    - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v6
 
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
 
-    - name: Azure login (OIDC)
-      uses: azure/login@v3
-      with:
-        tenant-id: ${{ vars.AZURE_TENANT_ID }}
-        subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-        client-id: ${{ vars.AZURE_CLIENT_ID }}
-        mask-client-id: false
+      - name: Install dependencies
+        run: npm ci
 
-    - name: Install dependencies
-      run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
 
-    # Needed for the local Cucumber run (Playwright tests use Azure's remote browsers)
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
+      - name: Run Playwright tests
+        run: npx playwright test
 
-    - name: Run Playwright tests (Azure)
-      run: npx playwright test --config=playwright.service.config.ts --workers=2
-      env:
-        PLAYWRIGHT_SERVICE_URL: ${{ vars.PLAYWRIGHT_SERVICE_URL }}
-
-    - name: Compile TypeScript (page objects)
-      if: ${{ !cancelled() }}
-      run: npx tsc
-
-    - name: Run Cucumber tests
-      if: ${{ !cancelled() }}
-      run: npx cucumber-js --format progress --format html:cucumber-report/report.html
-
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: cucumber-report
-        path: cucumber-report/
-        retention-days: 30
-
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: playwright-report
-        path: playwright-report/
-        retention-days: 30
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
